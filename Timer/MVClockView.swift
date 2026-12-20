@@ -263,20 +263,27 @@ extension MVClockView {
     }
   }
 
+  var badgeLabel: String {
+    guard self.timerTask != nil || self.paused else { return "" }
+    let seconds = Int(self.seconds.truncatingRemainder(dividingBy: 60))
+    return TimerLogic.badgeString(minutes: Int(self.minutes), seconds: seconds)
+  }
+
   private func updateBadge() {
     if self.inDock {
-      if self.timerTask != nil || self.paused {
-        let badgeSeconds = Int(self.seconds.truncatingRemainder(dividingBy: 60))
-        let badgeMinutes = Int(self.minutes)
-        NSApplication.shared.dockTile.badgeLabel = TimerLogic.badgeString(minutes: badgeMinutes, seconds: badgeSeconds)
-      } else {
-        self.removeBadge()
-      }
+      self.setBadge(self.badgeLabel)
     }
   }
 
   func removeBadge() {
-    NSApplication.shared.dockTile.badgeLabel = ""
+    self.setBadge("")
+  }
+
+  private func setBadge(_ label: String) {
+    NSApplication.shared.dockTile.badgeLabel = label
+    if let app = NSApplication.shared.delegate as? AppDelegate, app.typedTime.isEmpty {
+      app.statusItem?.button?.title = label
+    }
   }
 
   private func updateTimeLabel() {

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Optional menu bar item with the remaining time and a menu to start, reset or show timers (Window > Show in Menu Bar); with the menu open, type a time such as `25` or `2:30` and press Enter
+- `timer status` AppleScript command and `timer-cli status` to print the remaining time
+- `show` command to bring the timer window to the front — e.g. `open "timer://show"`
+
+### Fixed
+
+- AppleScript commands failed with "handler not defined" because the script command class was not exposed to Objective-C
+
 ## [2.1.0] - 2026-02-07
 
 ### Added

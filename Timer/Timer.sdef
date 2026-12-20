@@ -32,6 +32,14 @@
       <cocoa class="TimerScriptCommand"/>
     </command>
 
+    <command name="timer status" code="TMRsSTAT" description="Get the remaining time (e.g. '04:59'), or empty when idle.">
+      <parameter name="window" code="TMRw" type="integer" optional="yes" description="Window number (1-based, default 1).">
+        <cocoa key="window"/>
+      </parameter>
+      <result type="text"/>
+      <cocoa class="TimerScriptCommand"/>
+    </command>
+
     <command name="new timer" code="TMRsNEWT" description="Open a new timer window.">
       <cocoa class="TimerScriptCommand"/>
     </command>
