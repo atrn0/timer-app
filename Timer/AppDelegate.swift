@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private var controllers: [MVTimerController] = []
   private var currentlyInDock: MVTimerController?
   private var notificationTasks: [Task<Void, Never>] = []
+  private(set) var statusItem: NSStatusItem?
 
   private var staysOnTop = false {
     didSet {
@@ -36,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     self.observeNotifications()
-    self.staysOnTop = UserDefaults.standard.bool(forKey: MVUserDefaultsKeys.staysOnTop)
+    self.handleUserDefaultsChange()
 
     let parsed = Self.parseLaunchArguments(CommandLine.arguments)
     if let command = parsed.command {
@@ -78,6 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let clockView = controller.clockView
 
     switch input.lowercased() {
+    case "show":
+      break
+
     case "stop":
       clockView.paused = false
       clockView.stop()
@@ -105,6 +109,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     controller.window?.makeKeyAndOrderFront(nil)
     NSApplication.shared.activate(ignoringOtherApps: true)
+  }
+
+  func timerStatus(window: Int?) -> String {
+    let index = (window ?? 1) - 1
+    return self.controllers.indices.contains(index) ? self.controllers[index].clockView.badgeLabel : ""
   }
 
   static func parseLaunchArguments(_ args: [String]) -> (command: String?, window: Int?) {
@@ -197,6 +206,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
   private func handleUserDefaultsChange() {
     self.staysOnTop = UserDefaults.standard.bool(forKey: MVUserDefaultsKeys.staysOnTop)
+    if !UserDefaults.standard.bool(forKey: MVUserDefaultsKeys.showInMenuBar) {
+      self.statusItem = nil
+    } else if self.statusItem == nil {
+      self.statusItem = self.makeStatusItem()
+    }
+  }
+
+  private func makeStatusItem() -> NSStatusItem {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    item.button?.image = NSImage(systemSymbolName: "timer", accessibilityDescription: "Timer")
+    item.button?.imagePosition = .imageLeading
+    item.button?.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+    item.menu = NSMenu()
+    let commands = [
+      ("5 Minutes", "5"), ("10 Minutes", "10"), ("25 Minutes", "25"),
+      ("Pause/Resume", "pause"), ("Reset", "reset"), ("New Timer", "new"), ("Show Timer", "show")
+    ]
+    for (title, command) in commands {
+      let menuItem = item.menu?.addItem(withTitle: title, action: #selector(self.statusMenuAction), keyEquivalent: "")
+      menuItem?.target = self
+      menuItem?.representedObject = command
+    }
+    item.menu?.addItem(.separator())
+    item.menu?.addItem(withTitle: "Quit Timer", action: #selector(NSApplication.terminate), keyEquivalent: "")
+    return item
+  }
+
+  @objc private func statusMenuAction(_ sender: NSMenuItem) {
+    self.handleTimerCommand(sender.representedObject as? String ?? "")
   }
 
   private func observeNotifications() {
@@ -240,7 +278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private func registerDefaults() {
     UserDefaults.standard.register(defaults: [
       MVUserDefaultsKeys.staysOnTop: false,
-      MVUserDefaultsKeys.soundIndex: 0
+      MVUserDefaultsKeys.soundIndex: 0,
+      MVUserDefaultsKeys.showInMenuBar: false
     ])
   }
 }

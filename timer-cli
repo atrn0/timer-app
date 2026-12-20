@@ -15,6 +15,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ "$command" = "status" ]; then
+  exec osascript -e "tell application \"Timer\" to timer status window ${window:-1}"
+fi
+
 if [ -n "$window" ]; then
   open "timer://${command}?window=${window}"
 else

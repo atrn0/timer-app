@@ -12,6 +12,8 @@ When the time is up, a notification will show up with a nice sound.
 
 Create new timers with `CMD+N`.
 
+Choose **Window > Show in Menu Bar** to see the remaining time and control the timer from the menu bar.
+
 Install as a [brew cask](https://caskroom.github.io) via 
 
 ```shell
