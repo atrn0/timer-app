@@ -281,7 +281,9 @@ extension MVClockView {
 
   private func setBadge(_ label: String) {
     NSApplication.shared.dockTile.badgeLabel = label
-    (NSApplication.shared.delegate as? AppDelegate)?.statusItem?.button?.title = label
+    if let app = NSApplication.shared.delegate as? AppDelegate, app.typedTime.isEmpty {
+      app.statusItem?.button?.title = label
+    }
   }
 
   private func updateTimeLabel() {

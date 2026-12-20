@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
   private var currentlyInDock: MVTimerController?
   private var notificationTasks: [Task<Void, Never>] = []
   private(set) var statusItem: NSStatusItem?
+  private(set) var typedTime = ""
 
   private var staysOnTop = false {
     didSet {
@@ -219,9 +220,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     item.button?.imagePosition = .imageLeading
     item.button?.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
     item.menu = NSMenu()
+    item.menu?.delegate = self
+    let typing = NSMenuItem()
+    typing.view = TypingView()
+    item.menu?.addItem(typing)
     let commands = [
       ("5 Minutes", "5"), ("10 Minutes", "10"), ("25 Minutes", "25"),
-      ("Pause/Resume", "pause"), ("Reset", "reset"), ("New Timer", "new"), ("Show Timer", "show")
+      ("Reset", "reset"), ("New Timer", "new"), ("Show Timer", "show")
     ]
     for (title, command) in commands {
       let menuItem = item.menu?.addItem(withTitle: title, action: #selector(self.statusMenuAction), keyEquivalent: "")
@@ -281,5 +286,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
       MVUserDefaultsKeys.soundIndex: 0,
       MVUserDefaultsKeys.showInMenuBar: false
     ])
+  }
+}
+
+extension AppDelegate: NSMenuDelegate {
+  private static let returnKeys: Set<UInt16> = [36, 76] // return, keypad enter
+
+  func menuDidClose(_: NSMenu) {
+    self.typedTime = ""
+    self.statusItem?.button?.title = self.currentlyInDock?.clockView.badgeLabel ?? ""
+  }
+
+  // While the menu is open, typing a time (25, 2.5, 2:30) shows it in the menu bar; Enter starts it
+  func handleTypedKey(_ event: NSEvent) -> Bool {
+    let chars = event.characters?.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? ""
+    let seconds = self.parseTimeInput(self.typedTime) ?? 0
+    if Self.returnKeys.contains(event.keyCode), seconds > 0 {
+      // Swallow the key up, or it would reach the timer window and pause the timer again
+      var monitor: Any?
+      monitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { event in
+        guard Self.returnKeys.contains(event.keyCode) else { return event }
+        monitor.map(NSEvent.removeMonitor)
+        return nil
+      }
+      self.handleTimerCommand(self.typedTime)
+      self.statusItem?.menu?.cancelTracking()
+      return true
+    }
+    if event.keyCode == 51, !self.typedTime.isEmpty {
+      self.typedTime.removeLast()
+    } else if !chars.isEmpty, chars.allSatisfy("0123456789.:".contains) {
+      self.typedTime += chars
+    } else {
+      return false
+    }
+    let preview = self.parseTimeInput(self.typedTime) ?? 0
+    self.statusItem?.button?.title = preview > 0
+      ? TimerLogic.badgeString(minutes: Int(preview) / 60, seconds: Int(preview) % 60) : self.typedTime
+    return true
+  }
+}
+
+// Invisible menu item that takes the keyboard while the menu is open (a menu has no key handling of its own)
+private final class TypingView: NSView {
+  override var acceptsFirstResponder: Bool { true }
+
+  override func viewDidMoveToWindow() {
+    RunLoop.main.perform(inModes: [.eventTracking]) {
+      MainActor.assumeIsolated {
+        self.window?.makeKey()
+        self.window?.makeFirstResponder(self)
+      }
+    }
+  }
+
+  override func keyDown(with event: NSEvent) {
+    if (NSApplication.shared.delegate as? AppDelegate)?.handleTypedKey(event) != true { super.keyDown(with: event) }
   }
 }
