@@ -1,5 +1,6 @@
 import AppKit
 
+@objc(TimerScriptCommand)
 final class TimerScriptCommand: NSScriptCommand {
   override func performDefaultImplementation() -> Any? {
     let command: String
